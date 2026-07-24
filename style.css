@@ -1,0 +1,122 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: #f5f0eb;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+.container {
+  width: 100%;
+  max-width: 520px;
+  padding: 2.5rem;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 2px 24px rgba(0,0,0,0.07);
+}
+
+.heading {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #1a1a1a;
+  margin-bottom: 0.25rem;
+}
+
+.subheading {
+  font-size: 0.82rem;
+  color: #a89c8f;
+  margin-bottom: 1.5rem;
+}
+
+label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #b5a99e;
+  margin-bottom: 0.5rem;
+}
+
+textarea {
+  width: 100%;
+  background: #faf7f4;
+  border: 1.5px solid #e8e0d8;
+  border-radius: 10px;
+  color: #1a1a1a;
+  font-size: 0.95rem;
+  font-family: inherit;
+  padding: 0.85rem 1rem;
+  resize: none;
+  outline: none;
+  min-height: 100px;
+  transition: border-color 0.2s;
+}
+
+textarea::placeholder {
+  color: #c9bfb6;
+}
+
+textarea:focus {
+  border-color: #c17c4e;
+  background: #fff;
+}
+
+button {
+  margin-top: 1rem;
+  padding: 0.65rem 1.5rem;
+  background: #c17c4e;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  transition: background 0.15s, transform 0.1s;
+}
+
+button:hover {
+  background: #a8663d;
+}
+
+button:active {
+  transform: scale(0.97);
+}
+
+.divider {
+  border: none;
+  border-top: 1.5px solid #f0e9e2;
+  margin: 1.5rem 0;
+}
+
+.output {
+  display: none;
+}
+
+.output-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #b5a99e;
+  margin-bottom: 0.5rem;
+}
+
+.output-value {
+  font-size: 0.9rem;
+  color: #4a3f36;
+  background: #faf7f4;
+  border: 1.5px solid #e8e0d8;
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  word-break: break-word;
+}
