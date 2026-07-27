@@ -53,7 +53,7 @@ def load_claims(path):
             })
     return claims, kept, dropped # claims[] = {cllaim statement, true label and original label}, total kept and total dropped lines
 
-# load, keeping only clean-extreme claims
+# load, keeping only clean extreme claims
 all_claims, kept, dropped = load_claims(INPUT_FILE)
 
 # reproducible random subset

@@ -24,7 +24,7 @@ def falseness(row, m):
 
 y_true = (df["true_label"] == "FALSE").astype(int)
 
-# ---------- 1. grouped metric bars ----------
+# Metric bars
 metrics = pd.read_excel("metrics.xlsx").set_index("model")
 metrics[["accuracy", "precision", "recall", "f1"]].plot(
     kind="bar", figsize=(8, 5), rot=0, width=0.8
@@ -38,7 +38,7 @@ plt.tight_layout()
 plt.savefig("fig1_metrics.png", dpi=200)
 plt.close()
 
-# ---------- 2. ROC curves ----------
+# AUC ROC
 plt.figure(figsize=(6, 6))
 for m in MODELS:
     scores = df.apply(lambda r: falseness(r, m), axis=1)
@@ -53,7 +53,7 @@ plt.tight_layout()
 plt.savefig("fig2_roc.png", dpi=200)
 plt.close()
 
-# ---------- 3. confusion matrices ----------
+# Confusion Matrix
 fig, axes = plt.subplots(2, 2, figsize=(8, 7))
 for ax, m in zip(axes.ravel(), MODELS):
     y_pred = (df[f"{m}_verdict"] == "FALSE").astype(int)

@@ -2,25 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Prompt</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Misinformation Detector</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="container">
-    <p class="heading">Prompt</p>
-    <p class="subheading">type a prompt below and hit send.</p>
+    <p class="heading">misinformation detector</p>
+    <p class="subheading">type a claim, see how 4 llms judge it.</p>
 
-    <label for="promptInput">prompt</label>
-    <textarea id="promptInput" placeholder="type something..."></textarea>
-    <button onclick="handleSubmit()">send</button>
+    <label for="claimInput">claim</label>
+    <textarea id="claimInput" placeholder="e.g. the great wall of china is visible from space..."></textarea>
+    <button id="sendBtn" onclick="handleSubmit()">check claim</button>
 
     <div class="output" id="output">
       <hr class="divider" />
-      <p class="output-label">stored as x</p>
-      <p class="output-value" id="outputValue"></p>
+      <p class="output-label">model verdicts</p>
+      <div class="cards" id="cards"></div>
     </div>
   </div>
   <script src="script.js"></script>
 </body>
-</html> 
+</html>

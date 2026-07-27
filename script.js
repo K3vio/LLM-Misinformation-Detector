@@ -1,41 +1,71 @@
-let x = "";
+const MODEL_LABELS = {
+  llama: "Llama 3.2",
+  gemini: "Gemini 2.5 Flash",
+  gpt: "GPT-5 mini",
+  claude: "Claude Haiku 4.5",
+};
 
 async function handleSubmit() {
-  const input = document.getElementById("promptInput").value.trim();
+  const input = document.getElementById("claimInput").value.trim();
   if (!input) return;
 
-  const btn = document.querySelector("button");
+  const btn = document.getElementById("sendBtn");
   const outputDiv = document.getElementById("output");
-  const outputValue = document.getElementById("outputValue");
+  const cards = document.getElementById("cards");
 
-  btn.textContent = "sending...";
+  btn.textContent = "checking...";
   btn.disabled = true;
   outputDiv.style.display = "block";
-  outputValue.textContent = "thinking...";
+  cards.innerHTML = `<p class="loading">asking all 4 models... this can take a few seconds.</p>`;
 
   try {
-    const res = await fetch("http://localhost:3000/chat", {
+    const res = await fetch("http://localhost:3000/check", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: input })
+      body: JSON.stringify({ claim: input }),
     });
 
     const data = await res.json();
 
     if (data.error) {
-      outputValue.textContent = "api error: " + data.error.message;
+      cards.innerHTML = `<p class="loading">error: ${data.error}</p>`;
       return;
     }
 
-    x = data.candidates[0].content.parts[0].text;
-
-    console.log("x =", x);
-    outputValue.innerHTML = x.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+    cards.innerHTML = "";
+    for (const r of data.results) {
+      cards.appendChild(renderCard(r));
+    }
   } catch (err) {
-    outputValue.textContent = "error: couldn't reach the server. is server.js running?";
+    cards.innerHTML = `<p class="loading">couldn't reach the server. is server.js running?</p>`;
     console.error(err);
   } finally {
-    btn.textContent = "send";
+    btn.textContent = "check claim";
     btn.disabled = false;
   }
+}
+
+function renderCard(r) {
+  const card = document.createElement("div");
+  card.className = "card";
+
+  const verdictClass =
+    r.verdict === "TRUE" ? "true"
+    : r.verdict === "FALSE" ? "false"
+    : r.verdict === "ERROR" ? "error"
+    : "unclear";
+
+  card.innerHTML = `
+    <div class="card-top">
+      <span class="model-name">${MODEL_LABELS[r.model] || r.model}</span>
+      <span class="verdict ${verdictClass}">${r.verdict}</span>
+    </div>
+    <div class="conf-row">
+      <div class="conf-track">
+        <div class="conf-fill ${verdictClass}" style="width:${r.verdict === "ERROR" ? 0 : r.conf}%"></div>
+      </div>
+      <span class="conf-num">${r.verdict === "ERROR" ? "--" : r.conf + "%"}</span>
+    </div>
+  `;
+  return card;
 }

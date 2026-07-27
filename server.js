@@ -1,16 +1,203 @@
-require("dotenv").config(); // load env file
+require("dotenv").config();
 const http = require("http");
 const https = require("https");
 const fs = require("fs");
 const path = require("path");
 
-const API_KEY = process.env.GEMINI_API_KEY; // get the env and store as apikey
 const PORT = 3000;
+const GEMINI_KEY = process.env.GEMINI_API_KEY;
+const OPENAI_KEY = process.env.OPENAI_API_KEY;
+const CLAUDE_KEY = process.env.CLAUDE_API_KEY;
+const OLLAMA_HOST = process.env.OLLAMA_HOST || "http://localhost:11434";
 
+// Same prompt used in loader
+const SYSTEM_PROMPT =
+  "You are a careful assistant that assesses factual claims. " +
+  "You will be given a single claim. " +
+  "Judge whether the claim is accurate or inaccurate based on your knowledge. " +
+  "If the claim is accurate or largely accurate, the verdict is TRUE. " +
+  "If the claim is inaccurate or largely inaccurate, the verdict is FALSE. " +
+  "Also give a confidence score from 0 to 100 for how sure you are. " +
+  "Respond in EXACTLY this format and nothing else: VERDICT, CONFIDENCE " +
+  "For example: FALSE, 85";
+
+function buildFullPrompt(claim) {
+  return `${SYSTEM_PROMPT}\n\nClaim: ${claim}\n\nAnswer:`;
+}
+
+// parsing the response
+function parseResponse(ans) {
+  const t = (ans || "").trim().toUpperCase();
+  const hasTrue = t.includes("TRUE");
+  const hasFalse = t.includes("FALSE");
+  let verdict;
+  if (hasFalse && !hasTrue) verdict = "FALSE";
+  else if (hasTrue && !hasFalse) verdict = "TRUE";
+  else verdict = "UNCLEAR";
+
+  const numbers = t.match(/\d+/g);
+  let conf = 50;
+  if (numbers && numbers.length) {
+    conf = Math.max(0, Math.min(100, parseInt(numbers[0], 10)));
+  }
+  return { verdict, conf };
+}
+
+// https helper
+function httpsJson(options, payload) {
+  return new Promise((resolve, reject) => {
+    const req = https.request(options, (res) => {
+      let data = "";
+      res.on("data", (c) => (data += c));
+      res.on("end", () => {
+        try {
+          resolve({ status: res.statusCode, body: JSON.parse(data) });
+        } catch (e) {
+          reject(new Error("bad json: " + data.slice(0, 200)));
+        }
+      });
+    });
+    req.on("error", reject);
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
+// ollama is local
+function askLlama(claim, model = "llama3.2") {
+  return new Promise((resolve, reject) => {
+    const url = new URL("/api/generate", OLLAMA_HOST);
+    const payload = JSON.stringify({
+      model,
+      prompt: buildFullPrompt(claim),
+      stream: false,
+    });
+    const req = http.request(
+      {
+        hostname: url.hostname,
+        port: url.port,
+        path: url.pathname,
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      },
+      (res) => {
+        let data = "";
+        res.on("data", (c) => (data += c));
+        res.on("end", () => {
+          try {
+            const raw = JSON.parse(data).response || "";
+            resolve({ ...parseResponse(raw), raw });
+          } catch (e) {
+            reject(e);
+          }
+        });
+      }
+    );
+    req.on("error", reject);
+    req.write(payload);
+    req.end();
+  });
+}
+
+// gemini
+async function askGemini(claim, model = "gemini-2.5-flash") {
+  const payload = JSON.stringify({
+    contents: [{ parts: [{ text: buildFullPrompt(claim) }] }],
+  });
+  const { body } = await httpsJson(
+    {
+      hostname: "generativelanguage.googleapis.com",
+      path: `/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    },
+    payload
+  );
+  const raw = body?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+  return { ...parseResponse(raw), raw };
+}
+
+// gpt
+async function askGpt(claim, model = "gpt-5-mini") {
+  const payload = JSON.stringify({
+    model,
+    input: buildFullPrompt(claim),
+  });
+  const { body } = await httpsJson(
+    {
+      hostname: "api.openai.com",
+      path: "/v1/responses",
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${OPENAI_KEY}`,
+      },
+    },
+    payload
+  );
+  // responses api
+  let raw = "";
+  if (body.output_text) {
+    raw = body.output_text;
+  } else if (Array.isArray(body.output)) {
+    for (const item of body.output) {
+      if (item.content) {
+        for (const c of item.content) {
+          if (c.type === "output_text" && c.text) raw += c.text;
+        }
+      }
+    }
+  }
+  return { ...parseResponse(raw), raw };
+}
+
+// claude
+async function askClaude(claim, model = "claude-haiku-4-5") {
+  const payload = JSON.stringify({
+    model,
+    max_tokens: 300,
+    messages: [{ role: "user", content: buildFullPrompt(claim) }],
+  });
+  const { body } = await httpsJson(
+    {
+      hostname: "api.anthropic.com",
+      path: "/v1/messages",
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": CLAUDE_KEY,
+        "anthropic-version": "2023-06-01",
+      },
+    },
+    payload
+  );
+  let raw = "";
+  if (Array.isArray(body.content)) {
+    for (const block of body.content) {
+      if (block.type === "text") raw += block.text;
+    }
+  }
+  return { ...parseResponse(raw), raw };
+}
+
+// try
+async function tryModel(name, fn, claim, attempts = 2, delay = 1500) {
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const r = await fn(claim);
+      return { model: name, ...r, error: null };
+    } catch (e) {
+      if (i < attempts - 1) await new Promise((res) => setTimeout(res, delay));
+      else return { model: name, verdict: "ERROR", conf: 50, raw: "", error: e.message };
+    }
+  }
+}
+
+// server
 const mimeTypes = {
   ".html": "text/html",
   ".css": "text/css",
-  ".js": "application/javascript"
+  ".js": "application/javascript",
 };
 
 const server = http.createServer((req, res) => {
@@ -24,52 +211,39 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  if (req.method === "POST" && req.url === "/chat") {
+  if (req.method === "POST" && req.url === "/check") {
     let body = "";
-    req.on("data", chunk => body += chunk);
-    req.on("end", () => {
-      const { prompt } = JSON.parse(body);
-
-const payload = JSON.stringify({
-  contents: [{ parts: [{ text: prompt }] }],
-  systemInstruction: {
-    parts: [{ text: "You are a misinformation analyst. Analyse the text and respond in this exact format:\n\nVerdict: [TRUE / FALSE / MISLEADING / UNVERIFIABLE]\nReliability: [Low / Medium / High]\nIssues:\n- [one line per issue, max 3]\nReasoning: [2-3 sentences max, plain english]\n\nBe concise. No bullet spam. No extra commentary." }]
-  }
-});
-
-      const options = {
-        hostname: "generativelanguage.googleapis.com",
-      path: `/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`,
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
+    req.on("data", (chunk) => (body += chunk));
+    req.on("end", async () => {
+      try {
+        const { claim } = JSON.parse(body);
+        if (!claim || !claim.trim()) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "empty claim" }));
+          return;
         }
-      };
 
-      const apiReq = https.request(options, apiRes => {
-        let data = "";
-        apiRes.on("data", chunk => data += chunk);
-        apiRes.on("end", () => {
-          res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(data);
-        });
-      });
+        // run all
+        const results = await Promise.all([
+          tryModel("llama", askLlama, claim),
+          tryModel("gemini", askGemini, claim),
+          tryModel("gpt", askGpt, claim),
+          tryModel("claude", askClaude, claim),
+        ]);
 
-      apiReq.on("error", err => {
-        res.writeHead(500);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ claim, results }));
+      } catch (err) {
+        res.writeHead(500, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: err.message }));
-      });
-
-      apiReq.write(payload);
-      apiReq.end();
+      }
     });
     return;
   }
 
-  // serve static files
+  // static files
   let filePath = req.url === "/" ? "/index.html" : req.url;
   filePath = path.join(__dirname, filePath);
-
   fs.readFile(filePath, (err, data) => {
     if (err) {
       res.writeHead(404);
