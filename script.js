@@ -66,6 +66,11 @@ function renderCard(r) {
       </div>
       <span class="conf-num">${r.verdict === "ERROR" ? "--" : r.conf + "%"}</span>
     </div>
+    ${r.reason ? `<p class="reason"></p>` : ""}
   `;
+
+  if (r.reason) {
+    card.querySelector(".reason").textContent = r.reason;
+  }
   return card;
 }

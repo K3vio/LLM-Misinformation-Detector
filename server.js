@@ -18,8 +18,9 @@ const SYSTEM_PROMPT =
   "If the claim is accurate or largely accurate, the verdict is TRUE. " +
   "If the claim is inaccurate or largely inaccurate, the verdict is FALSE. " +
   "Also give a confidence score from 0 to 100 for how sure you are. " +
-  "Respond in EXACTLY this format and nothing else: VERDICT, CONFIDENCE " +
-  "For example: FALSE, 85";
+  "Also give a short one sentence reason for your verdict. " +
+  "Respond in EXACTLY this format and nothing else: VERDICT, CONFIDENCE, REASON " +
+  "For example: FALSE, 85, This claim contradicts well established scientific consensus.";
 
 function buildFullPrompt(claim) {
   return `${SYSTEM_PROMPT}\n\nClaim: ${claim}\n\nAnswer:`;
@@ -27,7 +28,19 @@ function buildFullPrompt(claim) {
 
 // parsing the response
 function parseResponse(ans) {
-  const t = (ans || "").trim().toUpperCase();
+  const raw = (ans || "").trim();
+
+  // try the strict "VERDICT, CONFIDENCE, REASON" format first
+  const match = raw.match(/^(TRUE|FALSE)\s*,\s*(\d+)\s*,\s*(.+)$/is);
+  if (match) {
+    const verdict = match[1].toUpperCase();
+    const conf = Math.max(0, Math.min(100, parseInt(match[2], 10)));
+    const reason = match[3].trim();
+    return { verdict, conf, reason };
+  }
+
+  // fallback: old loose parsing for whenever a model doesn't follow format, no reason available
+  const t = raw.toUpperCase();
   const hasTrue = t.includes("TRUE");
   const hasFalse = t.includes("FALSE");
   let verdict;
@@ -40,7 +53,7 @@ function parseResponse(ans) {
   if (numbers && numbers.length) {
     conf = Math.max(0, Math.min(100, parseInt(numbers[0], 10)));
   }
-  return { verdict, conf };
+  return { verdict, conf, reason: "" };
 }
 
 // https helper
