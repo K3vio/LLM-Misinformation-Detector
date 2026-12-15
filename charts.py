@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 from sklearn.metrics import roc_curve, roc_auc_score, confusion_matrix
 
-MODELS = ["llama", "gemini", "gpt", "claude"]
+MODELS = ["qwen", "gemini", "gpt", "claude"]
 
 df = pd.read_excel("results.xlsx")
 

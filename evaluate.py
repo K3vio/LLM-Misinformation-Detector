@@ -1,7 +1,7 @@
 import pandas as pd
 from sklearn.metrics import roc_auc_score, confusion_matrix
 
-MODELS = ["llama", "gemini", "gpt", "claude"]
+MODELS = ["qwen", "gemini", "gpt", "claude"]
 
 df = pd.read_excel("results.xlsx")
 

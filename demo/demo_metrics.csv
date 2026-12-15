@@ -1,0 +1,5 @@
+model,auc,accuracy,unclear,errors
+Claude Haiku 4.5,0.868,0.8,4,0
+GPT-5.4 mini,0.751,0.725,0,0
+Gemini 2.5 Flash,0.655,0.7,1,0
+Qwen 3.5 9B,0.545,0.5,1,0

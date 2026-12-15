@@ -63,11 +63,18 @@ function httpsJson(options, payload) {
       let data = "";
       res.on("data", (c) => (data += c));
       res.on("end", () => {
+        let body;
         try {
-          resolve({ status: res.statusCode, body: JSON.parse(data) });
+          body = JSON.parse(data);
         } catch (e) {
-          reject(new Error("bad json: " + data.slice(0, 200)));
+          return reject(new Error("bad json: " + data.slice(0, 200)));
         }
+        // api returned an error (bad key, deprecated model, no credits...) -> show as ERROR, not UNCLEAR
+        if (res.statusCode >= 400 || body.error) {
+          const msg = body.error?.message || JSON.stringify(body.error) || `HTTP ${res.statusCode}`;
+          return reject(new Error(msg));
+        }
+        resolve({ status: res.statusCode, body });
       });
     });
     req.on("error", reject);
@@ -77,13 +84,14 @@ function httpsJson(options, payload) {
 }
 
 // ollama is local
-function askLlama(claim, model = "llama3.2") {
+function askQwen(claim, model = "qwen3.5:9b") {
   return new Promise((resolve, reject) => {
     const url = new URL("/api/generate", OLLAMA_HOST);
     const payload = JSON.stringify({
       model,
       prompt: buildFullPrompt(claim),
       stream: false,
+      think: false, // qwen reasoning off, otherwise ~2 min per claim
     });
     const req = http.request(
       {
@@ -98,7 +106,9 @@ function askLlama(claim, model = "llama3.2") {
         res.on("data", (c) => (data += c));
         res.on("end", () => {
           try {
-            const raw = JSON.parse(data).response || "";
+            const body = JSON.parse(data);
+            if (body.error) return reject(new Error(body.error)); // e.g. model not pulled yet
+            const raw = body.response || "";
             resolve({ ...parseResponse(raw), raw });
           } catch (e) {
             reject(e);
@@ -131,7 +141,7 @@ async function askGemini(claim, model = "gemini-2.5-flash") {
 }
 
 // gpt
-async function askGpt(claim, model = "gpt-5-mini") {
+async function askGpt(claim, model = "gpt-5.4-mini") {
   const payload = JSON.stringify({
     model,
     input: buildFullPrompt(claim),
@@ -238,7 +248,7 @@ const server = http.createServer((req, res) => {
 
         // run all
         const results = await Promise.all([
-          tryModel("llama", askLlama, claim),
+          tryModel("qwen", askQwen, claim),
           tryModel("gemini", askGemini, claim),
           tryModel("gpt", askGpt, claim),
           tryModel("claude", askClaude, claim),

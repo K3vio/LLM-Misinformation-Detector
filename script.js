@@ -1,7 +1,7 @@
 const MODEL_LABELS = {
-  llama: "Llama 3.2",
+  qwen: "Qwen 3.5 9B",
   gemini: "Gemini 2.5 Flash",
-  gpt: "GPT-5 mini",
+  gpt: "GPT-5.4 mini",
   claude: "Claude Haiku 4.5",
 };
 

@@ -155,8 +155,9 @@ def try_model(fn,*args,attempts = 3, delay= 2):
 #  PART 3: ask each model
     
 
-def ask_llama(claim, model="llama3.2"):
-    response = ollama.generate(model=model, prompt=build_full_prompt(claim)) # use generate instead of chat so chats dont get saved
+def ask_qwen(claim, model="qwen3.5:9b"):
+    # think=False turns off qwen's reasoning mode (otherwise ~2 min per claim instead of ~1s)
+    response = ollama.generate(model=model, prompt=build_full_prompt(claim), think=False) # use generate instead of chat so chats dont get saved
     answer = response['response'] # return the response item from the dictionary response
     verdict, conf = parse_response(answer)
     return verdict, conf, answer
@@ -172,7 +173,7 @@ def ask_gemini(claim, api_key =os.environ.get("GEMINI_API_KEY"), model="gemini-2
     return verdict, conf, raw
 
 
-def ask_gpt(claim, model = "gpt-5-mini"):
+def ask_gpt(claim, model = "gpt-5.4-mini"):
     client = OpenAI()
     response = client.responses.create(
         model = model,
@@ -228,8 +229,8 @@ if __name__ == "__main__":
 
         # Step 3 using try model to test out each  model
 
-        # Using llama
-        l_v, l_c, l_r = try_model(ask_llama, c["claim"])  #returns the verdict, confidence and raw text
+        # Using qwen (local, via ollama)
+        l_v, l_c, l_r = try_model(ask_qwen, c["claim"])  #returns the verdict, confidence and raw text
         # Using gemini
         g_v, g_c, g_r = try_model(ask_gemini, c["claim"]) 
         # Using gpt
@@ -237,7 +238,7 @@ if __name__ == "__main__":
         # Using claude
         c_v, c_c, c_r = try_model(ask_claude, c["claim"]) 
 
-        print(f"  Ollama : {l_v} ({l_c})   Gemini : {g_v} ({g_c})   GPT : {gpt_v} ({gpt_c})   Claude : {c_v} ({c_c})\n")
+        print(f"  Qwen : {l_v} ({l_c})   Gemini : {g_v} ({g_c})   GPT : {gpt_v} ({gpt_c})   Claude : {c_v} ({c_c})\n")
 
 
         # Step 4 using pandas to deliver information to excel
@@ -245,8 +246,8 @@ if __name__ == "__main__":
         rows.append({
             "claim": c["claim"],
             "true_label": c["true_label"],
-            "llama_verdict": l_v,
-            "llama_conf": l_c,
+            "qwen_verdict": l_v,
+            "qwen_conf": l_c,
             "gemini_verdict": g_v,
             "gemini_conf": g_c,
             "gpt_verdict": gpt_v,
